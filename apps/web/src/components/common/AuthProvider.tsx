@@ -99,7 +99,27 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ email, password }),
     });
-    const data = await res.json();
+
+    const contentType = res.headers.get('content-type') || '';
+    const body = contentType.includes('application/json')
+      ? await res.json().catch(() => null)
+      : await res.text();
+
+    if (!res.ok) {
+      const message =
+        typeof body === 'object' && body !== null && 'message' in body
+          ? String(body.message)
+          : typeof body === 'string' && body.trim()
+            ? body
+            : `Unable to sign in (HTTP ${res.status}).`;
+      throw new Error(message);
+    }
+
+    if (!body || typeof body !== 'object' || !('access_token' in body)) {
+      throw new Error('The sign-in response was invalid. Please try again.');
+    }
+
+    const data = body as { access_token: string; user: User };
     localStorage.setItem('iqra_token', data.access_token);
     setUser(data.user);
   };

@@ -18,14 +18,23 @@ export function useRegister() {
   const register = async (data: RegisterRequest) => {
     setIsLoading(true);
     try {
-      const res = await fetch('/api/v1/auth/register', {
+      const res = await fetch('/api/auth/register', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
+        body: JSON.stringify({
+          email: data.email,
+          password: data.password,
+          name: data.fullName,
+          role: data.role.toUpperCase(),
+        }),
       });
 
+      const contentType = res.headers.get('content-type') || '';
+      const body = contentType.includes('application/json')
+        ? await res.json().catch(() => null)
+        : await res.text();
+
       if (!res.ok) {
-        const body = await res.json().catch(() => null);
         throw new ApiError(parseApiError(res.status, body));
       }
 

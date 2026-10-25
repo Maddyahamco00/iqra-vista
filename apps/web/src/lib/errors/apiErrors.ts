@@ -12,12 +12,17 @@ interface RawApiError {
     message?: string;
     field?: string | null;
   };
+  message?: string | string[];
 }
 
 const FALLBACK_MESSAGE = 'Something went wrong. Please try again later.';
 
 export function parseApiError(status: number, body: unknown): ParsedApiError {
-  if (status >= 500 || body === null || typeof body !== 'object') {
+  if (status >= 500) {
+    return { code: 'UNKNOWN', message: FALLBACK_MESSAGE, field: null };
+  }
+
+  if (body === null || typeof body !== 'object') {
     return { code: 'UNKNOWN', message: FALLBACK_MESSAGE, field: null };
   }
 
