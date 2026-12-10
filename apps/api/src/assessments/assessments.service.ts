@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { StudentAccessService } from '../common/student-access.service';
 import { PrismaService } from '../database/prisma.service';
 import { CreateAssessmentDto } from './dto';
@@ -21,7 +22,7 @@ export class AssessmentsService {
         type: data.type,
         levelAssigned: data.levelAssigned,
         score: data.score,
-        feedback: data.feedback,
+        feedback: data.feedback as Prisma.InputJsonValue,
       },
       select: {
         id: true,

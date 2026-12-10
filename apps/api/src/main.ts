@@ -14,7 +14,7 @@ async function bootstrap() {
   app.use(helmet());
   app.use(compression());
   app.enableCors({
-    origin: configService.get('FRONTEND_URL') || 'http://localhost:3000',
+    origin: configService.get('FRONTEND_URL') || 'http://localhost:3002',
     credentials: true,
   });
 

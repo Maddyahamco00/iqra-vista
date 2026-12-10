@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { StudentAccessService } from '../common/student-access.service';
 import { PrismaService } from '../database/prisma.service';
 import { CreateProgressDto } from './dto';
@@ -17,7 +18,7 @@ export class ProgressService {
         studentId,
         category: body.category,
         score: body.score,
-        details: body.details,
+        details: body.details as Prisma.InputJsonValue,
       },
       select: { id: true, category: true, score: true, createdAt: true },
     });
