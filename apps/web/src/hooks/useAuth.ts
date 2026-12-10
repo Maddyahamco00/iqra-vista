@@ -25,7 +25,7 @@ export function useRegister() {
           email: data.email,
           password: data.password,
           name: data.fullName,
-          role: data.role.toUpperCase(),
+          accountType: data.role.toUpperCase(),
         }),
       });
 

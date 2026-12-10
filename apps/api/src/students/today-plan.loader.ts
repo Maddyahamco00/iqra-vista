@@ -9,7 +9,7 @@ export class TodayPlanLoader {
   async load(studentId: string, date: string): Promise<PlannerInput> {
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
-      include: { user: true },
+      select: { id: true, currentLevel: true },
     });
     if (!student) {
       throw new Error('STUDENT_NOT_FOUND'); // StudentsService already throws NotFoundException
@@ -43,6 +43,7 @@ export class TodayPlanLoader {
     const progress = await this.prisma.progress.findMany({
       where: { studentId },
       orderBy: { createdAt: 'desc' },
+      select: { category: true, score: true },
     });
     const latest = new Map<string, number>();
     for (const p of progress) {
@@ -58,7 +59,9 @@ export class TodayPlanLoader {
   }
 
   private async loadLessons(): Promise<PlannerLesson[]> {
-    const lessons = await this.prisma.lesson.findMany();
+    const lessons = await this.prisma.lesson.findMany({
+      select: { id: true, title: true, type: true, level: true, order: true },
+    });
     return lessons.map(l => ({
       id: l.id,
       title: l.title,
@@ -73,6 +76,7 @@ export class TodayPlanLoader {
   private async loadProgress(studentId: string): Promise<Array<{ lessonId: string; completedAt: Date }>> {
     const completions = await this.prisma.lessonCompletion.findMany({
       where: { studentId },
+      select: { lessonId: true, completedAt: true },
     });
     return completions.map(c => ({
       lessonId: c.lessonId,

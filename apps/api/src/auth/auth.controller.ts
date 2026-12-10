@@ -14,7 +14,12 @@ export class AuthController {
   @Post('register')
   @ApiOperation({ summary: 'Register a new user' })
   async register(@Body() dto: RegisterDto) {
-    const user = await this.authService.register(dto.email, dto.password, dto.name, dto.role);
+    const user = await this.authService.register(
+      dto.email,
+      dto.password,
+      dto.name,
+      dto.accountType,
+    );
     return { message: 'User registered successfully', user };
   }
 

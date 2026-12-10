@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, UseGuards } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { AiInterviewService } from './ai-interview.service';
@@ -38,8 +38,8 @@ export class AiAgentsController {
 
   @Get('lesson/:studentId')
   @ApiOperation({ summary: 'AI Teacher Agent: Generate personalized lesson' })
-  async getLesson(@Param('studentId') studentId: string) {
-    return this.teacherService.generateLesson(studentId);
+  async getLesson(@Param('studentId') studentId: string, @Request() req: any) {
+    return this.teacherService.generateLesson(studentId, req.user.userId);
   }
 
   @Post('feedback/:studentId')
@@ -47,32 +47,33 @@ export class AiAgentsController {
   async getFeedback(
     @Param('studentId') studentId: string,
     @Body() body: { audioBase64: string; verseId: string },
+    @Request() req: any,
   ) {
     const buffer = Buffer.from(body.audioBase64, 'base64');
-    return this.teacherService.provideFeedback(studentId, buffer, body.verseId);
+    return this.teacherService.provideFeedback(studentId, req.user.userId, buffer, body.verseId);
   }
 
   @Get('progress/:studentId')
   @ApiOperation({ summary: 'AI Progress Agent: Track student progress' })
-  async trackProgress(@Param('studentId') studentId: string) {
-    return this.progressService.trackProgress(studentId);
+  async trackProgress(@Param('studentId') studentId: string, @Request() req: any) {
+    return this.progressService.trackProgress(studentId, req.user.userId);
   }
 
   @Get('analytics')
   @ApiOperation({ summary: 'AI Principal Agent: Institution analytics' })
-  async getAnalytics() {
-    return this.principalService.getInstitutionAnalytics();
+  async getAnalytics(@Request() req: any) {
+    return this.principalService.getInstitutionAnalytics(req.user.userId);
   }
 
   @Get('report/daily/:studentId')
   @ApiOperation({ summary: 'AI Parent Report Agent: Generate daily report' })
-  async getDailyReport(@Param('studentId') studentId: string) {
-    return this.parentReportService.generateDailyReport(studentId);
+  async getDailyReport(@Param('studentId') studentId: string, @Request() req: any) {
+    return this.parentReportService.generateDailyReport(studentId, req.user.userId);
   }
 
   @Get('report/weekly/:studentId')
   @ApiOperation({ summary: 'AI Parent Report Agent: Generate weekly report' })
-  async getWeeklyReport(@Param('studentId') studentId: string) {
-    return this.parentReportService.generateWeeklyReport(studentId);
+  async getWeeklyReport(@Param('studentId') studentId: string, @Request() req: any) {
+    return this.parentReportService.generateWeeklyReport(studentId, req.user.userId);
   }
 }

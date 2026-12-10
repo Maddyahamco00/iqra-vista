@@ -2,6 +2,7 @@ import { Controller, Get, Param, Body, Put, UseGuards, Request, Query } from '@n
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StudentsService } from './students.service';
+import { UpdateStudentDto } from './dto';
 
 @ApiTags('Students')
 @Controller('students')
@@ -59,35 +60,31 @@ export class StudentsController {
 
   @Get()
   @ApiOperation({ summary: 'Get all students' })
-  async findAll() {
-    return this.studentsService.findAll();
+  async findAll(@Request() req: any) {
+    return this.studentsService.findAll(req.user.userId);
   }
 
   @Get(':id/today-plan')
   @ApiOperation({ summary: 'Get student plan for today' })
   getTodayPlan(@Param('id') id: string, @Request() req: any) {
-    const requester = {
-      userId: req.user.id ?? req.user.sub ?? req.user.userId,
-      role: req.user.role,
-    };
-    return this.studentsService.getTodayPlan(id, requester);
+    return this.studentsService.getTodayPlan(id, req.user.userId);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get student by ID' })
-  async findOne(@Param('id') id: string) {
-    return this.studentsService.findOne(id);
+  async findOne(@Param('id') id: string, @Request() req: any) {
+    return this.studentsService.findOne(id, req.user.userId);
   }
 
   @Get(':id/dashboard')
   @ApiOperation({ summary: 'Get student dashboard stats' })
-  async getDashboard(@Param('id') id: string) {
-    return this.studentsService.getDashboard(id);
+  async getDashboard(@Param('id') id: string, @Request() req: any) {
+    return this.studentsService.getDashboard(id, req.user.userId);
   }
 
   @Put(':id')
   @ApiOperation({ summary: 'Update student profile' })
-  async update(@Param('id') id: string, @Body() data: any) {
-    return this.studentsService.update(id, data);
+  async update(@Param('id') id: string, @Body() data: UpdateStudentDto, @Request() req: any) {
+    return this.studentsService.update(id, req.user.userId, data);
   }
 }

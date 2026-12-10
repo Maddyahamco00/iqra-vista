@@ -1,7 +1,8 @@
-import { Controller, Get, Post, Param, Body, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Param, Body, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { ProgressService } from './progress.service';
+import { CreateProgressDto } from './dto';
 
 @ApiTags('Progress')
 @Controller('progress')
@@ -12,16 +13,17 @@ export class ProgressController {
 
   @Get(':studentId')
   @ApiOperation({ summary: 'Get student progress history' })
-  async getProgress(@Param('studentId') studentId: string) {
-    return this.progressService.getProgress(studentId);
+  async getProgress(@Param('studentId') studentId: string, @Request() req: any) {
+    return this.progressService.getProgress(studentId, req.user.userId);
   }
 
   @Post(':studentId')
   @ApiOperation({ summary: 'Record new progress entry' })
   async recordProgress(
     @Param('studentId') studentId: string,
-    @Body() body: { category: string; score: number; details?: any },
+    @Body() body: CreateProgressDto,
+    @Request() req: any,
   ) {
-    return this.progressService.recordProgress(studentId, body.category, body.score, body.details);
+    return this.progressService.recordProgress(studentId, body, req.user.userId);
   }
 }

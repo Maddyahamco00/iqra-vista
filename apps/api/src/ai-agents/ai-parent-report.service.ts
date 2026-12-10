@@ -1,14 +1,22 @@
 import { Injectable } from '@nestjs/common';
+import { StudentAccessService } from '../common/student-access.service';
 import { PrismaService } from '../database/prisma.service';
 
 @Injectable()
 export class AiParentReportService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private studentAccess: StudentAccessService,
+  ) {}
 
-  async generateDailyReport(studentId: string) {
+  async generateDailyReport(studentId: string, requesterId: string) {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
-      include: { user: true, progress: true, lessonsCompleted: true },
+      select: {
+        user: { select: { name: true } },
+        progress: { select: { createdAt: true, score: true } },
+      },
     });
 
     const today = new Date();
@@ -32,7 +40,8 @@ export class AiParentReportService {
     };
   }
 
-  async generateWeeklyReport(studentId: string) {
+  async generateWeeklyReport(studentId: string, requesterId: string) {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     const dailyReports = [];
     for (let i = 0; i < 7; i++) {
       // Generate mock daily summaries

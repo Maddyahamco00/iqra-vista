@@ -1,11 +1,16 @@
 import { Injectable } from '@nestjs/common';
+import { StudentAccessService } from '../common/student-access.service';
 import { PrismaService } from '../database/prisma.service';
 
 @Injectable()
 export class AiPrincipalService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private studentAccess: StudentAccessService,
+  ) {}
 
-  async getInstitutionAnalytics() {
+  async getInstitutionAnalytics(requesterId: string) {
+    await this.studentAccess.assertAdmin(requesterId);
     const totalStudents = await this.prisma.student.count();
     const totalLessons = await this.prisma.lesson.count();
     const totalAssessments = await this.prisma.assessment.count();
@@ -35,14 +40,18 @@ export class AiPrincipalService {
   private async findStrugglingStudents() {
     // Students with low progress scores
     const students = await this.prisma.student.findMany({
-      include: { progress: true },
+      select: {
+        id: true,
+        user: { select: { name: true } },
+        progress: { select: { score: true } },
+      },
       take: 10,
     });
 
     return students
       .map(s => ({
         id: s.id,
-        name: s.userId,
+        name: s.user.name,
         avgScore: s.progress.length > 0
           ? s.progress.reduce((sum, p) => sum + p.score, 0) / s.progress.length
           : 0,
@@ -53,7 +62,13 @@ export class AiPrincipalService {
 
   private async findPopularLessons() {
     return this.prisma.lesson.findMany({
-      include: { completions: true },
+      select: {
+        id: true,
+        title: true,
+        level: true,
+        type: true,
+        _count: { select: { completions: true } },
+      },
       orderBy: { completions: { _count: 'desc' } },
       take: 5,
     });

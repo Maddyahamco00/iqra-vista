@@ -1,7 +1,8 @@
-import { Controller, Get, Param, Post, Body, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Param, Post, Body, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { LessonsService } from './lessons.service';
+import { CompleteLessonDto } from './dto';
 
 @ApiTags('Lessons')
 @Controller('lessons')
@@ -26,8 +27,9 @@ export class LessonsController {
   @ApiOperation({ summary: 'Mark lesson as completed' })
   async complete(
     @Param('id') lessonId: string,
-    @Body() body: { studentId: string; score?: number },
+    @Body() body: CompleteLessonDto,
+    @Request() req: any,
   ) {
-    return this.lessonsService.completeLesson(body.studentId, lessonId, body.score);
+    return this.lessonsService.completeLesson(lessonId, body, req.user.userId);
   }
 }

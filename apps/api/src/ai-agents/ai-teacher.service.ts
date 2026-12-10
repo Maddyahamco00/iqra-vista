@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
+import { StudentAccessService } from '../common/student-access.service';
 
 export interface LessonPlan {
   lessonId: string;
@@ -19,12 +20,20 @@ interface Exercise {
 
 @Injectable()
 export class AiTeacherService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private studentAccess: StudentAccessService,
+  ) {}
 
-  async generateLesson(studentId: string): Promise<LessonPlan> {
+  async generateLesson(studentId: string, requesterId: string): Promise<LessonPlan> {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
-      include: { progress: true, lessonsCompleted: true },
+      select: {
+        currentLevel: true,
+        progress: { select: { category: true, score: true } },
+        lessonsCompleted: { select: { lessonId: true } },
+      },
     });
 
     // TODO: Use AI model to generate personalized lesson
@@ -45,7 +54,13 @@ export class AiTeacherService {
     return lesson;
   }
 
-  async provideFeedback(studentId: string, audioData: Buffer, verseId: string) {
+  async provideFeedback(
+    studentId: string,
+    requesterId: string,
+    audioData: Buffer,
+    verseId: string,
+  ) {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     // TODO: Integrate with pronunciation & tajweed analysis
     return {
       score: 82,

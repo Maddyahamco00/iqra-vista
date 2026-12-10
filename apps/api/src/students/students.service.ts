@@ -1,37 +1,80 @@
-import { Injectable, NotFoundException, ForbiddenException } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../database/prisma.service';
 import { calculateStreakFromDates } from './streak.utils';
 import { TodayPlanLoader } from './today-plan.loader';
 import { generateTodayPlan } from './today-plan.algorithm';
+import { StudentAccessService } from '../common/student-access.service';
+import { UpdateStudentDto } from './dto';
 
 @Injectable()
 export class StudentsService {
   constructor(
     private prisma: PrismaService,
     private todayPlanLoader: TodayPlanLoader,
+    private studentAccess: StudentAccessService,
   ) {}
 
-  async findAll() {
+  async findAll(requesterId: string) {
+    await this.studentAccess.assertAdmin(requesterId);
     return this.prisma.student.findMany({
-      include: { user: true, progress: true },
+      select: {
+        id: true,
+        age: true,
+        currentLevel: true,
+        createdAt: true,
+        user: { select: { id: true, name: true, email: true } },
+        progress: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+          select: { category: true, score: true, createdAt: true },
+        },
+      },
     });
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, requesterId: string) {
+    await this.studentAccess.assertCanReadStudent(id, requesterId);
     return this.prisma.student.findUnique({
       where: { id },
-      include: { user: true, progress: true, assessments: true, lessonsCompleted: true },
+      select: {
+        id: true,
+        age: true,
+        currentLevel: true,
+        learningGoal: true,
+        preferredTime: true,
+        createdAt: true,
+        user: { select: { id: true, name: true, email: true, avatar: true } },
+        progress: {
+          orderBy: { createdAt: 'desc' },
+          take: 50,
+          select: { category: true, score: true, createdAt: true },
+        },
+        assessments: {
+          orderBy: { createdAt: 'desc' },
+          take: 20,
+          select: { type: true, levelAssigned: true, score: true, feedback: true, createdAt: true },
+        },
+        lessonsCompleted: {
+          orderBy: { completedAt: 'desc' },
+          take: 50,
+          select: {
+            score: true,
+            completedAt: true,
+            lesson: { select: { id: true, title: true, type: true, level: true } },
+          },
+        },
+      },
     });
   }
 
-  async getDashboard(id: string) {
+  async getDashboard(id: string, requesterId: string) {
+    await this.studentAccess.assertCanReadStudent(id, requesterId);
     const student = await this.prisma.student.findUnique({
       where: { id },
       include: {
-        user: { select: { name: true, email: true } },
-        progress: { orderBy: { createdAt: 'desc' }, take: 30 },
-        lessonsCompleted: { orderBy: { completedAt: 'desc' }, take: 10 },
-        assessments: { orderBy: { createdAt: 'desc' }, take: 1 },
+        user: { select: { name: true } },
+        progress: { orderBy: { createdAt: 'desc' }, take: 30, select: { createdAt: true, score: true, category: true } },
+        assessments: { orderBy: { createdAt: 'desc' }, take: 1, select: { score: true } },
         _count: { select: { lessonsCompleted: true, progress: true } },
       },
     });
@@ -81,8 +124,24 @@ export class StudentsService {
     return h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
 
-  async update(id: string, data: any) {
-    return this.prisma.student.update({ where: { id }, data });
+  async update(id: string, requesterId: string, data: UpdateStudentDto) {
+    await this.studentAccess.assertCanWriteStudent(id, requesterId);
+    const updated = await this.prisma.student.update({
+      where: { id },
+      data: {
+        ...(data.age !== undefined && { age: data.age }),
+        ...(data.learningGoal !== undefined && { learningGoal: data.learningGoal }),
+        ...(data.preferredTime !== undefined && { preferredTime: data.preferredTime }),
+      },
+      select: {
+        id: true,
+        age: true,
+        currentLevel: true,
+        learningGoal: true,
+        preferredTime: true,
+      },
+    });
+    return updated;
   }
 
   // ── /me routes — resolve student by JWT userId ──────────────────────────
@@ -109,8 +168,8 @@ export class StudentsService {
       where: { userId },
       select: {
         id: true,
-        progress: true,
-        lessonsCompleted: true,
+        progress: { select: { category: true, createdAt: true } },
+        lessonsCompleted: { select: { completedAt: true } },
         // Fetch last 20 assessments so we can split into two windows of 10
         assessments: {
           orderBy: { createdAt: 'desc' },
@@ -231,6 +290,7 @@ export class StudentsService {
     const lessons = await this.prisma.lesson.findMany({
       where: { level: student.currentLevel },
       orderBy: { order: 'asc' },
+      select: { id: true, title: true, type: true },
     });
 
     // Split into incomplete (next up) and recently completed (for review)
@@ -394,20 +454,15 @@ export class StudentsService {
     return { breakdown, overall };
   }
 
-  async getTodayPlan(studentId: string, requester: { userId: string; role: string }): Promise<any> {
+  async getTodayPlan(studentId: string, requesterId: string): Promise<any> {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     const student = await this.prisma.student.findUnique({
       where: { id: studentId },
-      include: { user: true },
+      select: { id: true },
     });
 
     if (!student) {
       throw new NotFoundException('Student not found.');
-    }
-
-    const isOwner = student.userId === requester.userId;
-    const isAdmin = requester.role === 'ADMIN';
-    if (!isOwner && !isAdmin) {
-      throw new ForbiddenException('You do not have permission to view this student plan.');
     }
 
     const now = new Date();
@@ -419,4 +474,3 @@ export class StudentsService {
     return generateTodayPlan(input);
   }
 }
-

@@ -1,4 +1,4 @@
-import { IsEmail, IsString, MinLength, IsOptional, IsEnum, Matches } from 'class-validator';
+import { IsEmail, IsString, MinLength, IsOptional, IsIn, Matches } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class RegisterDto {
@@ -19,10 +19,10 @@ export class RegisterDto {
   @IsString()
   name: string;
 
-  @ApiProperty({ enum: ['STUDENT', 'PARENT', 'ADMIN'], required: false })
+  @ApiProperty({ enum: ['STUDENT', 'PARENT'], required: false })
   @IsOptional()
-  @IsEnum(['STUDENT', 'PARENT', 'ADMIN'])
-  role?: string;
+  @IsIn(['STUDENT', 'PARENT'])
+  accountType?: 'STUDENT' | 'PARENT';
 }
 
 export class LoginDto {

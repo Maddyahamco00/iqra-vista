@@ -1,14 +1,20 @@
 import { Injectable } from '@nestjs/common';
+import { StudentAccessService } from '../common/student-access.service';
 import { PrismaService } from '../database/prisma.service';
 
 @Injectable()
 export class AiProgressService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    private studentAccess: StudentAccessService,
+  ) {}
 
-  async trackProgress(studentId: string) {
+  async trackProgress(studentId: string, requesterId: string) {
+    await this.studentAccess.assertCanReadStudent(studentId, requesterId);
     const progress = await this.prisma.progress.findMany({
       where: { studentId },
       orderBy: { createdAt: 'desc' },
+      select: { category: true, score: true, createdAt: true },
     });
 
     const lessonsCompleted = await this.prisma.lessonCompletion.count({

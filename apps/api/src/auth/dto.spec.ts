@@ -56,4 +56,45 @@ describe("RegisterDto Password Validation", () => {
     const passwordError = errors.find((e) => e.property === "password");
     expect(passwordError).toBeUndefined();
   });
+
+  it('accepts only student and parent public account types', async () => {
+    const studentDto = plainToInstance(RegisterDto, {
+      email: 'student@example.com',
+      password: 'StrongPass123',
+      name: 'Student',
+      accountType: 'STUDENT',
+    });
+    const parentDto = plainToInstance(RegisterDto, {
+      email: 'parent@example.com',
+      password: 'StrongPass123',
+      name: 'Parent',
+      accountType: 'PARENT',
+    });
+    const adminDto = plainToInstance(RegisterDto, {
+      email: 'admin@example.com',
+      password: 'StrongPass123',
+      name: 'Admin',
+      accountType: 'ADMIN',
+    });
+
+    await expect(validate(studentDto)).resolves.toHaveLength(0);
+    await expect(validate(parentDto)).resolves.toHaveLength(0);
+    expect(await validate(adminDto)).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'accountType' })]),
+    );
+  });
+
+  it('does not expose a public role field', async () => {
+    const dto = plainToInstance(RegisterDto, {
+      email: 'admin@example.com',
+      password: 'StrongPass123',
+      name: 'Admin',
+      role: 'ADMIN',
+    });
+    const errors = await validate(dto, { whitelist: true, forbidNonWhitelisted: true });
+
+    expect(errors).toEqual(
+      expect.arrayContaining([expect.objectContaining({ property: 'role' })]),
+    );
+  });
 });

@@ -20,25 +20,34 @@ const mockUseDashboard = useDashboard as jest.MockedFunction<typeof useDashboard
 
 const baseData = {
   profile: {
+    id: '1',
     fullName: 'Ahmad Test',
+    email: 'ahmad@test.com',
     gradeLevel: 'Grade 3',
+    joinDate: '2024-01-01',
   },
   progress: {
     totalLessonsCompleted: 12,
     totalLessons: 50,
+    currentStreakDays: 5,
+    longestStreakDays: 10,
     averageScore: 88,
+    accuracyTrend: 'stable',
+    lastAssessmentAt: null,
+    lastActiveAt: '2024-09-04',
   },
   streaks: { currentStreak: 5, longestStreak: 10, lastActiveDate: '2024-09-04' },
   isLoading: false,
   errors: { profile: null, progress: null, streak: null },
   streakLoading: false,
   streakError: false,
+  lastActiveDate: '2024-09-04',
   refetchStreak: jest.fn(),
   accuracyLoading: false,
   accuracyScore: 88,
   accuracyTrend: 'stable',
   lastAssessmentAt: null,
-} as ReturnType<typeof useDashboard>;
+} satisfies ReturnType<typeof useDashboard>;
 
 describe('StudentDashboard API Integration', () => {
   beforeEach(() => {
