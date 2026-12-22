@@ -1,8 +1,8 @@
 import { Controller, Get, Param, Body, Put, UseGuards, Request, Query } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery, ApiOkResponse } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard';
 import { StudentsService } from './students.service';
-import { UpdateStudentDto } from './dto';
+import { UpdateStudentDto, StudentDashboardResponseDto } from './dto';
 
 @ApiTags('Students')
 @Controller('students')
@@ -77,7 +77,8 @@ export class StudentsController {
   }
 
   @Get(':id/dashboard')
-  @ApiOperation({ summary: 'Get student dashboard stats' })
+  @ApiOperation({ summary: 'Get aggregated dashboard stats for a student' })
+  @ApiOkResponse({ type: StudentDashboardResponseDto })
   async getDashboard(@Param('id') id: string, @Request() req: any) {
     return this.studentsService.getDashboard(id, req.user.userId);
   }

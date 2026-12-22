@@ -69,59 +69,108 @@ export class StudentsService {
 
   async getDashboard(id: string, requesterId: string) {
     await this.studentAccess.assertCanReadStudent(id, requesterId);
-    const student = await this.prisma.student.findUnique({
-      where: { id },
-      include: {
-        user: { select: { name: true } },
-        progress: { orderBy: { createdAt: 'desc' }, take: 30, select: { createdAt: true, score: true, category: true } },
-        assessments: { orderBy: { createdAt: 'desc' }, take: 1, select: { score: true } },
-        _count: { select: { lessonsCompleted: true, progress: true } },
-      },
-    });
+
+    const [student, totalLessons] = await Promise.all([
+      this.prisma.student.findUnique({
+        where: { id },
+        select: {
+          currentLevel: true,
+          user: { select: { name: true } },
+          progress: {
+            orderBy: { createdAt: 'desc' },
+            take: 90,
+            select: { createdAt: true, score: true, category: true },
+          },
+          assessments: {
+            orderBy: { createdAt: 'desc' },
+            take: 20,
+            select: { score: true, createdAt: true },
+          },
+          lessonsCompleted: {
+            select: { completedAt: true },
+          },
+          _count: { select: { lessonsCompleted: true } },
+        },
+      }),
+      this.prisma.lesson.count(),
+    ]);
 
     if (!student) throw new NotFoundException('Student not found');
 
-    const totalLessons = await this.prisma.lesson.count();
-    const completedLessons = student._count.lessonsCompleted;
-    const accuracy = student.assessments[0]?.score || 0;
-    const streak = this.calculateStreak(student.progress);
-    const practiceTime = this.formatPracticeTime(student._count.progress * 15);
+    // ── Streak ────────────────────────────────────────────────────────────
+    const dates = Array.from(
+      new Set(student.progress.map((p) => p.createdAt.toISOString().split('T')[0])),
+    ).sort().reverse();
+    const { currentStreak, longestStreak } = calculateStreakFromDates(dates);
+
+    // ── Accuracy & trend ─────────────────────────────────────────────────
+    const scored = student.assessments.filter((a) => a.score !== null);
+    const avgOf = (items: typeof scored) =>
+      items.length === 0
+        ? 0
+        : Math.round(items.reduce((s, a) => s + (a.score as number), 0) / items.length);
+    const accuracy = avgOf(scored.slice(0, 10));
+    const priorAccuracy = avgOf(scored.slice(10, 20));
+    const delta = accuracy - priorAccuracy;
+    const accuracyTrend: 'up' | 'down' | 'stable' =
+      scored.length < 10 ? 'stable' : delta > 2 ? 'up' : delta < -2 ? 'down' : 'stable';
+
+    // ── Practice minutes (last 30 days of progress entries × 15 min each) ─
+    const since30 = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+    const practiceMinutes =
+      student.progress.filter((p) => p.createdAt >= since30).length * 15;
+
+    // ── Last active ───────────────────────────────────────────────────────
+    const lastActiveAt =
+      student.lessonsCompleted.reduce<Date | null>((latest, lc) => {
+        return !latest || lc.completedAt > latest ? lc.completedAt : latest;
+      }, null)?.toISOString() ?? null;
+
+    // ── Progress breakdown (last 30 days, per category) ───────────────────
+    const COLORS: Record<string, string> = {
+      READING: '#1455B8',
+      TAJWEED: '#16A6A0',
+      MEMORIZATION: '#18A96B',
+      FLUENCY: '#D9A441',
+    };
+    const catMap = new Map<string, { total: number; count: number }>();
+    for (const p of student.progress.filter((p) => p.createdAt >= since30)) {
+      const b = catMap.get(p.category) ?? { total: 0, count: 0 };
+      b.total += p.score;
+      b.count += 1;
+      catMap.set(p.category, b);
+    }
+    const progressBreakdown = ['READING', 'TAJWEED', 'MEMORIZATION', 'FLUENCY'].map((cat) => {
+      const d = catMap.get(cat);
+      return { label: cat.charAt(0) + cat.slice(1).toLowerCase(), value: d ? Math.round(d.total / d.count) : 0, color: COLORS[cat] };
+    });
+    const nonZero = progressBreakdown.filter((b) => b.value > 0);
+    const overallData = catMap.get('OVERALL');
+    const overallScore = overallData
+      ? Math.round(overallData.total / overallData.count)
+      : nonZero.length > 0
+        ? Math.round(nonZero.reduce((s, b) => s + b.value, 0) / nonZero.length)
+        : 0;
 
     return {
       name: student.user.name,
       level: student.currentLevel,
-      streak,
+      currentStreak,
+      longestStreak,
       totalLessons,
-      completedLessons,
-      practiceTime,
+      completedLessons: student._count.lessonsCompleted,
+      practiceMinutes,
       accuracy,
+      accuracyTrend,
+      lastActiveAt,
       recentProgress: student.progress.slice(0, 7).map((p) => ({
-        date: p.createdAt,
+        date: p.createdAt.toISOString().split('T')[0],
         score: p.score,
         category: p.category,
       })),
+      progressBreakdown,
+      overallScore,
     };
-  }
-
-  private calculateStreak(progress: any[]): number {
-    if (progress.length === 0) return 0;
-    const dates = Array.from(new Set(progress.map((p) =>
-      new Date(p.createdAt).toISOString().split('T')[0]
-    ))).sort().reverse();
-
-    let streak = 0;
-    for (let i = 0; i < dates.length; i++) {
-      const expected = new Date(Date.now() - i * 86400000).toISOString().split('T')[0];
-      if (dates[i] === expected) streak++;
-      else break;
-    }
-    return streak;
-  }
-
-  private formatPracticeTime(minutes: number): string {
-    const h = Math.floor(minutes / 60);
-    const m = minutes % 60;
-    return h > 0 ? `${h}h ${m}m` : `${m}m`;
   }
 
   async update(id: string, requesterId: string, data: UpdateStudentDto) {
