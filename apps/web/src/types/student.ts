@@ -107,3 +107,21 @@ export interface ProgressBreakdownResponse {
   breakdown: BreakdownCategory[];
   overall: number; // 0-100
 }
+
+// ── Aggregated Dashboard (GET /api/students/:id/dashboard) ────────────────────
+
+export interface StudentDashboardData {
+  name: string;
+  level: string;
+  currentStreak: number;
+  longestStreak: number;
+  totalLessons: number;
+  completedLessons: number;
+  practiceMinutes: number;
+  accuracy: number;
+  accuracyTrend: 'up' | 'down' | 'stable';
+  lastActiveAt: string | null;
+  recentProgress: Array<{ date: string; score: number; category: string }>;
+  progressBreakdown: BreakdownCategory[];
+  overallScore: number;
+}

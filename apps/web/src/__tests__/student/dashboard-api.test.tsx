@@ -22,9 +22,9 @@ const baseData = {
   profile: {
     id: '1',
     fullName: 'Ahmad Test',
-    email: 'ahmad@test.com',
-    gradeLevel: 'Grade 3',
-    joinDate: '2024-01-01',
+    email: '',
+    gradeLevel: 'BEGINNER',
+    joinDate: '',
   },
   progress: {
     totalLessonsCompleted: 12,
