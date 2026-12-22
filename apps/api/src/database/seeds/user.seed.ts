@@ -75,7 +75,52 @@ export async function seedTestUsers(prisma: PrismaClient) {
       parentId: parent.id,
     },
   });
+  const student = await prisma.student.findUniqueOrThrow({ where: { userId: studentUser.id } });
 
   console.log('✅ Student user: student@test.com / TestPass123');
+
+  await seedStudentHistory(prisma, student.id);
+
   console.log('✅ Test users seeded successfully');
+}
+
+/**
+ * Seed learning history for the test student so the dashboard and /me
+ * endpoints return real (non-zero) data. Idempotent: only fills tables
+ * that are still empty for this student.
+ */
+async function seedStudentHistory(prisma: PrismaClient, studentId: string) {
+  if ((await prisma.progress.count({ where: { studentId } })) === 0) {
+    const categories = ['READING', 'TAJWEED', 'MEMORIZATION', 'FLUENCY', 'OVERALL'] as const;
+    await prisma.progress.createMany({
+      data: Array.from({ length: 7 }, (_, d) => ({
+        studentId,
+        category: categories[d % categories.length],
+        score: 92 - d * 3,
+        details: { source: 'seed', dayOffset: d },
+        createdAt: new Date(Date.now() - d * 86400000),
+      })),
+    });
+  }
+
+  if ((await prisma.assessment.count({ where: { studentId } })) === 0) {
+    await prisma.assessment.createMany({
+      data: [
+        { studentId, type: 'INITIAL', levelAssigned: 'BEGINNER', score: 72, createdAt: new Date(Date.now() - 21 * 86400000) },
+        { studentId, type: 'TAJWEED', score: 81, createdAt: new Date(Date.now() - 14 * 86400000) },
+        { studentId, type: 'PERIODIC', score: 88, createdAt: new Date(Date.now() - 3 * 86400000) },
+      ],
+    });
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const lessonId = `lesson-beginner-${i + 1}`;
+    await prisma.lessonCompletion.upsert({
+      where: { studentId_lessonId: { studentId, lessonId } },
+      update: {},
+      create: { studentId, lessonId, score: 80 + i, completedAt: new Date(Date.now() - (5 - i) * 86400000) },
+    });
+  }
+
+  console.log('✅ Seeded student learning history (progress, assessments, lesson completions)');
 }
