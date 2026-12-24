@@ -3,6 +3,7 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetcher } from '@/lib/api/client';
 import { useStudentId } from './useStudentId';
+import { useStreakData } from '@/lib/hooks/useStreakData';
 import type { StudentDashboardData } from '@/types/student';
 
 export function useDashboard() {
@@ -14,8 +15,7 @@ export function useDashboard() {
     queryFn: async () => {
       const data = await fetcher<StudentDashboardData>(`/api/students/${studentId}/dashboard`);
 
-      // Seed sub-query caches so TodaysPlan / RecentPerformance / WeakAreas /
-      // ProgressOverview components get instant data without extra network calls.
+      // Seed sub-query caches so ProgressOverview gets instant data.
       queryClient.setQueryData(['student', 'progress-breakdown'], {
         breakdown: data.progressBreakdown,
         overall: data.overallScore,
@@ -28,33 +28,34 @@ export function useDashboard() {
     retry: 2,
   });
 
+  // Live streak — refetches every 60 s so completing a lesson updates the flame.
+  const streak = useStreakData();
+
   const d = dashboard.data;
 
   return {
-    // Profile-shaped data consumed by the page header
     profile: d
       ? { id: studentId!, fullName: d.name, email: '', gradeLevel: d.level, joinDate: '' }
       : null,
 
-    // Progress-shaped data consumed by stat cards
     progress: d
       ? {
           totalLessonsCompleted: d.completedLessons,
           totalLessons: d.totalLessons,
-          currentStreakDays: d.currentStreak,
-          longestStreakDays: d.longestStreak,
+          currentStreakDays: streak.currentStreak,
+          longestStreakDays: streak.longestStreak,
           averageScore: d.accuracy,
           accuracyTrend: d.accuracyTrend,
           lastAssessmentAt: null,
-          lastActiveAt: d.lastActiveAt,
+          lastActiveAt: streak.lastActiveDate,
         }
       : null,
 
-    // Streak values
+    // Always sourced from live history, not the snapshot
     streaks: {
-      currentStreak: d?.currentStreak ?? 0,
-      longestStreak: d?.longestStreak ?? 0,
-      lastActiveDate: d?.lastActiveAt ?? null,
+      currentStreak: streak.currentStreak,
+      longestStreak: streak.longestStreak,
+      lastActiveDate: streak.lastActiveDate,
     },
 
     isLoading: idLoading || dashboard.isLoading,
@@ -62,13 +63,13 @@ export function useDashboard() {
     errors: {
       profile: (idError ?? dashboard.error) as Error | null,
       progress: dashboard.error as Error | null,
-      streak: null,
+      streak: streak.error,
     },
 
-    streakLoading: idLoading || dashboard.isLoading,
-    streakError: dashboard.isError,
-    lastActiveDate: d?.lastActiveAt ?? null,
-    refetchStreak: dashboard.refetch,
+    streakLoading: streak.isLoading,
+    streakError: streak.isError,
+    lastActiveDate: streak.lastActiveDate,
+    refetchStreak: streak.refetch,
 
     accuracyLoading: idLoading || dashboard.isLoading,
     accuracyScore: d?.accuracy ?? 0,

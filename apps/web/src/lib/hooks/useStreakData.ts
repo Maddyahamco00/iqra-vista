@@ -1,11 +1,9 @@
 'use client';
 
-import useSWR from 'swr';
+import { useQuery } from '@tanstack/react-query';
 import { fetcher } from '@/lib/api/client';
-import type { ProgressHistoryResponse } from '@/types/student';
 import { calculateStreaks } from '@/lib/utils/streak';
-
-const REFRESH_INTERVAL = 60000;
+import type { ProgressHistoryResponse } from '@/types/student';
 
 function getLookbackDate(days: number): string {
   const d = new Date();
@@ -16,11 +14,14 @@ function getLookbackDate(days: number): string {
 export function useStreakData() {
   const from = getLookbackDate(90);
 
-  const { data, error, isLoading, mutate } = useSWR<ProgressHistoryResponse>(
-    `/api/v1/students/me/progress/history?from=${from}`,
-    fetcher,
-    { refreshInterval: REFRESH_INTERVAL, revalidateOnFocus: true }
-  );
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ['student', 'streak-history', from],
+    queryFn: () =>
+      fetcher<ProgressHistoryResponse>(`/api/students/me/progress/history?from=${from}`),
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+    retry: 2,
+  });
 
   const streaks = data
     ? calculateStreaks(data.records)
@@ -30,8 +31,8 @@ export function useStreakData() {
     ...streaks,
     history: data?.records ?? [],
     isLoading,
-    isError: !!error,
-    error: error instanceof Error ? error : null,
-    mutate,
+    isError,
+    error: error as Error | null,
+    refetch,
   };
 }
